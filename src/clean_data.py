@@ -1,39 +1,58 @@
 
 import pandas as pd
-import os
+from pathlib import Path
 
-# Load raw data
-df = pd.read_csv("data/raw/laps.csv")
+# Load raw dataset
+df = pd.read_csv("data/raw/saudi/saudi_all_laps.csv")
 
-print("Original dataset:", df.shape)
+print("Original records:", len(df))
 
-# Convert lap time into seconds
-df["LapTime"] = pd.to_timedelta(df["LapTime"]).dt.total_seconds()
+# Convert accuracy and deletion columns safely
+df["IsAccurate"] = (
+    df["IsAccurate"].astype(str).str.lower() == "true"
+)
 
-# Remove missing lap times
-df = df.dropna(subset=["LapTime"])
+df["Deleted"] = (
+    df["Deleted"].astype(str).str.lower() == "true"
+)
 
-# Keep accurate timing records
-df = df[df["IsAccurate"] == True]
+# Keep only accurate, non-deleted laps with valid lap times
+clean_df = df[
+    (df["IsAccurate"]) &
+    (~df["Deleted"]) &
+    (df["lap_time_sec"].notna())
+].copy()
 
-# Remove deleted laps
-df = df[df["Deleted"] == False]
+# Exclude laps under Safety Car, VSC or red flag
+status = clean_df["track_status"].fillna("").astype(str)
 
-# Remove pit-in and pit-out laps
-df = df[df["PitInTime"].isna()]
-df = df[df["PitOutTime"].isna()]
+interrupted = (
+    status.str.contains("4") |
+    status.str.contains("5") |
+    status.str.contains("6")
+)
 
-# Create processed folder
-os.makedirs("data/processed", exist_ok=True)
+clean_df = clean_df[~interrupted].copy()
 
-# Save cleaned dataset
-df.to_csv("data/processed/clean_laps.csv", index=False)
+# Save processed dataset
+output_path = Path("data/processed/saudi")
+output_path.mkdir(parents=True, exist_ok=True)
 
-print("\nCleaning completed!")
-print("Cleaned dataset:", df.shape)
+clean_df.to_csv(
+    output_path / "saudi_clean_laps.csv",
+    index=False
+)
 
-print("\nRemaining missing values:")
-print(df.isnull().sum())
+print("\n========== CLEANING SUMMARY ==========")
+print("Original records:", len(df))
+print("Clean records:", len(clean_df))
+print("Removed records:", len(df) - len(clean_df))
 
-print("\nTyre distribution:")
-print(df["Compound"].value_counts())
+print("\nRecords per season:")
+print(clean_df.groupby("season").size())
+
+print("\nRemaining accuracy:")
+print(clean_df["IsAccurate"].value_counts())
+
+print("\nRemaining missing lap times:")
+print(clean_df["lap_time_sec"].isna().sum())
