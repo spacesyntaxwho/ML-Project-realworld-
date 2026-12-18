@@ -1,0 +1,12 @@
+season,driver,lap_number,dataset_lap_time,fastf1_lap_time,pit_in,pit_out,track_status,is_accurate,deleted,deleted_reason,compound,tyre_life
+2021,ALO,25,107.635,107.635,False,False,1,True,,,HARD,15.0
+2021,LAT,2,100.248,100.248,False,False,1,True,,,MEDIUM,2.0
+2021,MAZ,2,100.056,100.056,False,False,1,True,,,MEDIUM,2.0
+2021,MSC,2,100.173,100.173,False,False,1,True,,,MEDIUM,2.0
+2021,VET,26,103.635,103.635,False,False,1,True,,,MEDIUM,11.0
+2022,LAT,2,100.289,100.289,False,False,1,True,,,MEDIUM,2.0
+2023,DEV,2,100.748,100.748,False,False,1,True,,,MEDIUM,2.0
+2024,BOT,10,100.082,100.082,False,False,1,True,,,HARD,3.0
+2024,RIC,48,103.781,103.781,False,False,1,True,,,HARD,41.0
+2024,SAR,10,100.141,100.141,False,False,1,True,,,HARD,3.0
+2025,OCO,50,101.401,101.401,False,False,1,True,,,HARD,49.0
