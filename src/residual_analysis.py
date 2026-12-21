@@ -118,3 +118,25 @@ plt.savefig(
 )
 
 plt.show()
+
+cluster = df[
+    df["predicted_time"].between(93.8, 94.1)
+].copy()
+
+print("\nPredictions near 94 seconds:", len(cluster))
+
+print(
+    cluster.sort_values("error", ascending=False)[
+        [
+            "driver",
+            "team",
+            "lap_number",
+            "compound",
+            "tyre_life",
+            "stint_number",
+            "lap_time_sec",
+            "predicted_time",
+            "error"
+        ]
+    ].head(15).to_string(index=False)
+)
