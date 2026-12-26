@@ -1,250 +1,92 @@
-# F1-Pitwall-
-Pune Environmental heat vulnerability Assessment and early warning system 
-# 🏎️ F1 PITWALL — AI-Powered Formula 1 Race Strategy
+# F1 PITWALL
 
-**Predicting race pace. Understanding tyre degradation. Making smarter pit-stop decisions.**
+A local Jeddah race dashboard for predicting the next clean lap and comparing hypothetical pit plans. The historical archive covers 33 drivers and 3,491 clean FastF1 laps from the Saudi Arabian Grand Prix, 2021–2025. All six views use the local API.
 
-F1 PITWALL is a machine learning project that explores how historical Formula 1 race data can be used to understand race pace and support strategic decision-making.
+![Desktop dashboard](reports/overview-1440.png)
 
-The project uses historical Formula 1 data to train regression models that predict lap times based on factors such as tyre compound, tyre life, driver, team, and lap number.
+[Mobile screenshot](reports/overview-390.png) · [Audit](reports/AUDIT.md) · [Experiment report](EXPERIMENTS.md) · [Task status](TASKS.md)
 
-The long-term goal is to build an intelligent race strategy system that can evaluate alternative pit-stop strategies and help identify competitive race scenarios.
+## Start on Windows
 
----
+From the repository root with Python 3.12 and Node 22.12+ or a newer supported major. Skip environment creation when .venv exists. Training uses CPU and writes models/pitwall.joblib, which is ignored by Git. The supplied local workspace already has this file and the web build.
 
-## 🎯 Project Objectives
-
-- Predict expected lap times using historical race data.
-- Understand how tyre age and compound influence race pace.
-- Analyse differences in driver and team performance.
-- Explore the relationship between race conditions and lap-time variation.
-- Build a foundation for evaluating alternative pit-stop strategies.
-- Eventually simulate strategic decisions under changing race conditions.
-
-## 🏁 Current Scope
-
-The first version focuses exclusively on the **Saudi Arabian Grand Prix at the Jeddah Corniche Circuit**.
-
-| Parameter | Details |
-|---|---|
-| Circuit | Jeddah Corniche Circuit |
-| Seasons | 2021–2025 |
-| Training data | 2021–2024 |
-| Testing data | 2025 |
-| Problem type | Regression |
-| Primary model | Random Forest Regressor |
-| Data source | FastF1 |
-
-Using earlier seasons for training and a completely separate season for testing helps evaluate how well the model generalizes to an unseen race season.
-
-## 📊 Dataset & Features
-
-Historical Formula 1 data is collected using the [FastF1 Python package](https://docs.fastf1.dev/).
-
-### Input Features
-
-The current model uses the following features:
-
-| Feature | Description |
-|---|---|
-| `season` | Championship season |
-| `driver` | Driver identifier |
-| `team` | Constructor/team |
-| `lap_number` | Current lap number |
-| `compound` | Tyre compound |
-| `tyre_life` | Number of laps completed on the current tyre |
-| `stint_number` | Current tyre stint |
-
-Categorical features are converted using One-Hot Encoding before model training.
-
-### Target Variable
-
-`lap_time_seconds` — the actual lap duration in seconds.
-
-## 🤖 Machine Learning Approach
-
-### 1. Linear Regression — Baseline
-
-A Linear Regression model is used as a baseline to establish initial prediction performance.
-
-### 2. Random Forest Regressor — Primary Model
-
-Random Forest is used to capture nonlinear relationships between race conditions, tyre usage, and lap times.
-
-Current configuration:
-
-| Hyperparameter | Value |
-|---|---|
-| n_estimators | 200 |
-| max_depth | 15 |
-| random_state | 42 |
-| n_jobs | -1 |
-
-### Model Evaluation
-
-The models are evaluated using:
-
-- **MAE:** Mean Absolute Error
-- **RMSE:** Root Mean Squared Error
-- **R² Score:** Coefficient of Determination
-
-### Initial Results
-
-Evaluation on the held-out 2025 season:
-
-| Metric | Linear Regression | Random Forest |
-|---|---:|---:|
-| MAE | 1.094 s | **0.750 s** |
-| RMSE | 1.446 s | **1.043 s** |
-| R² | -0.282 | **0.333** |
-
-Dataset split:
-
-- Training samples: 2,693
-- Testing samples: 798
-
-The Random Forest model improves upon the linear baseline across all three evaluation metrics.
-
-These results represent an initial model, not a fully developed race strategy prediction system.
-
-## 🏗️ Project Structure
-
-```text
-F1-PITWALL/
-│
-├── data/
-│   ├── raw/
-│   └── processed/
-│       └── saudi/
-│           └── saudi_model_dataset.csv
-│
-├── cache/
-│
-├── notebooks/
-│
-├── models/
-│
-├── src/
-│   ├── train_random_forest.py
-│   └── tune_random_forest.py
-│
-├── dashboard/
-│
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
-
-*The structure represents the project's organization; some directories are reserved for upcoming development.*
-
-## ⚙️ Installation & Setup
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/F1-PITWALL.git
-cd F1-PITWALL
-```
-
-### 2. Create a virtual environment
-
-```bash
+~~~powershell
 python -m venv .venv
-```
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pitwall.train
+.\.venv\Scripts\python -m pitwall.plots
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python -m uvicorn pitwall.api:app --host 127.0.0.1 --port 8000
+~~~
 
-Activate it:
+Open http://127.0.0.1:8000/ and http://127.0.0.1:8000/docs. Restart after model or asset changes. For frontend development run the API as above and use a second terminal with `npm.cmd --prefix frontend run dev`. Vite proxies /api to port 8000. Set CORS_ORIGINS in the process environment for other origins. See .env.example.
 
-**Windows:**
-```bash
-.venv\Scripts\activate
-```
+## Verification
 
-**Linux/macOS:**
-```bash
-source .venv/bin/activate
-```
+~~~powershell
+.\.venv\Scripts\python -m pytest tests -q
+$env:Path = "$PWD\.venv\Scripts;$env:Path"
+npm.cmd --prefix frontend test
+~~~
 
-### 3. Install dependencies
+Browser tests require a current production build, trained models and Edge. They launch a temporary API on 8061. Set PW_CHANNEL to chrome for installed Chrome. The test suite writes desktop and mobile screenshots to reports. The plotting command checks original prediction parity and renders all diagnostics.
 
-```bash
-pip install -r requirements.txt
-```
+## Architecture
 
-### 4. Train the Random Forest model
+~~~mermaid
+flowchart LR
+  UI[React + TypeScript + Recharts] --> API[FastAPI]
+  API --> Forecast[Rolling RF]
+  API --> Scenario[Open-loop RF]
+  API --> Archive[Historical CSVs and evaluation reports]
+  Scenario --> Tyres[Compound age curves]
+  Scenario --> Plans[Stint and strategy totals]
+~~~
 
-```bash
-python src/train_random_forest.py
-```
+~~~mermaid
+flowchart TD
+  Raw[FastF1 Saudi laps] --> Audit[Rebuild and check clean rows]
+  Weather[Timestamped weather] --> Prior[Strict backward join]
+  Audit --> Prior
+  Prior --> History[Shift and reset at gaps]
+  History --> Folds[Expanding season splits]
+  Folds --> Select[2024 MAE selection]
+  Select --> Refit[Refit through 2024]
+  Refit --> Replay[2025 historical evaluation]
+  Refit --> Models[Local joblib bundle]
+~~~
 
-### 5. Tune hyperparameters
+- data contains the original CSVs plus timestamped weather and the 2025 VER lap 30 position trace. The map slider moves through measured samples in a schematic projection. Optional `python -m pitwall.extract` refreshes those two files from trusted local FastF1 race caches. No cache is needed for normal training.
+- src retains the original exploratory and collection scripts. Some overwrite outputs when run. Use pitwall modules for the new pipeline.
+- pitwall/features.py handles cleaning checks, weather and lagged features. train.py and plots.py produce reports. strategy.py defines validated scenarios and simulation. api.py loads the bundle once and serves frontend/dist when built.
+- models holds the original estimator and local retrained bundle. Only load trusted files. The old estimator requires a different scikit-learn version and is unnecessary for startup.
+- frontend contains Vite, React, Tailwind, Recharts and Playwright. tests contains ML and API tests. reports contains metrics, residuals, subgroup scores, plots and screenshots.
 
-```bash
-python src/tune_random_forest.py
-```
+## Using the dashboard
 
-## 🚧 Development Roadmap
+Overview provides the archive, interactive trace and driver comparison. Lap predictor accepts planned lap, tyre life including this lap, stint, team, pre-lap temperature and optional previous pace in seconds. Earlier times must be consecutive within the same clean stint, oldest first. Reset after gaps. Team selection chooses a matching driver. The season average is descriptive and never enters inference.
 
-The project is being developed incrementally.
+Tyre intelligence sweeps compound and age holding driver, lap, stint and temperature fixed. Race analytics compares observed drivers or team means by lap and displays stint summaries. Model lab shows historical errors and feature sensitivity. The simulator compares one or two stops after specified laps with a configurable loss. Each lap is forecast directly from scheduled race features without future pace. The timeline assumes fresh sets, fixed weather and green running. Total seconds equal the sum of 50 pace estimates plus loss per stop. It omits starting delay, traffic, incidents, cautions, tyre inventory and enforcement of sporting rules.
 
-- [x] Historical F1 data collection using FastF1
-- [x] Saudi GP dataset preparation (2021–2025)
-- [x] Feature engineering and preprocessing
-- [x] Linear Regression baseline
-- [x] Random Forest regression model
-- [x] Season-based training and testing
-- [x] Initial model evaluation
-- [x] Random Forest hyperparameter tuning
-- [ ] Add weather-related features
-- [ ] Investigate tyre degradation patterns
-- [ ] Improve lap-time prediction accuracy
-- [ ] Estimate optimal pit-stop windows
-- [ ] Incorporate Safety Car scenarios
-- [ ] Develop race strategy simulation
-- [ ] Build an interactive strategy dashboard
-- [ ] Expand analysis to additional circuits
+## API
 
-## 🔬 Future Direction
+GET /api/health returns readiness. GET /api/drivers, /api/teams, /api/seasons, /api/race-data?season=2025 and /api/circuit expose archive data. GET /api/model/metrics, /api/model/errors and /api/model/feature-importance expose evaluation artifacts.
 
-The ultimate goal is to move beyond predicting individual lap times.
+POST /api/predict returns seconds, an approximate interval and warnings. Example body follows.
 
-F1 PITWALL aims to develop a strategy simulation system capable of comparing different race scenarios, including:
+~~~json
+{"driver":"VER","team":"Red Bull Racing","season":2025,"track_temp":36,"lap_number":15,"compound":"MEDIUM","tyre_life":15,"stint_number":1,"previous_lap_time":94.2,"earlier":[94.5,94.1]}
+~~~
 
-- One-stop vs. two-stop strategies.
-- Different tyre compound combinations.
-- Alternative pit-stop laps.
-- Changing weather and track conditions.
-- Safety Car and Virtual Safety Car scenarios.
+POST /api/predict-stint?length=8 uses the same inputs but ignores pace history for open-loop estimation. POST /api/curves?lap=25&stint=2 accepts driver, team, season and track_temp and returns 50 rows in SOFT, MEDIUM, HARD order. POST /api/strategy/simulate accepts those four fields plus stops, compounds and loss. POST /api/strategy/compare wraps two to four such objects in a strategies array. Invalid inputs produce 422 and unavailable models produce 503. Interactive schemas are at /docs.
 
-The system could eventually estimate the potential race-time outcome of alternative strategies and help identify promising decisions.
+## Validation and limits
 
-## ⚠️ Current Limitations
+The 300-tree Random Forest with prior pace and shifted rolling statistics scored 0.4588 s MAE on 2024 and 0.3846 s on previously inspected 2025 data, compared with 1.0558 and 0.7122 for the historical recipe. The new model uses only strictly pre-lap weather. Its advantage over persistence is smaller on matched rows. Forecasts are for dry clean laps and weaken without history, on old tyres and outside training conditions. These results do not establish performance at other tracks or validate simulated race outcomes.
 
-- The initial implementation focuses on a single circuit.
-- Weather features are not yet included in Version 1.
-- Tyre temperature data is not currently available in the model.
-- The model predicts lap times; it does not yet optimize pit-stop strategies.
-- Predictions are based on historical observations and should not be interpreted as guaranteed race outcomes.
+## Deployment and roadmap
 
-## 🛠️ Technology Stack
+Build with `docker build -t pitwall .` and run with `docker run --rm -p 127.0.0.1:8000:8000 pitwall`. The multi-stage build retrains locally inside the image. Docker was unavailable for verification. For external hosting protect the API behind TLS, access controls and rate limits, monitor readiness and resource usage and deploy model and metrics together. Review source data redistribution rights before publishing. No remote deployment is configured.
 
-- **Language:** Python
-- **Data Collection:** FastF1
-- **Data Processing:** Pandas, NumPy
-- **Machine Learning:** Scikit-learn
-- **Model:** Random Forest Regressor, Linear Regression
-- **Visualization:** Matplotlib, Seaborn (planned/analysis)
-- **Development:** Jupyter Notebook, VS Code
-
-## 🤝 Contributions
-
-Suggestions, discussions, and contributions are welcome.
-
-If you find an issue or have an idea for improving the model, feel free to open an issue or submit a pull request.
-
-## 📜 Disclaimer
-
-F1 PITWALL is an independent educational and research project. It is not affiliated with, endorsed by, or officially associated with Formula 1, the FIA, or any Formula 1 team.
-
----
-
-**Built to explore the intersection of Formula 1, data science, and machine learning. 🏎️**
+Next priorities are independent race validation, arrival-time replay of timing corrections, separate uncertainty calibration by history availability, and backtesting the pit model against measured pit losses and safety-car scenarios.
